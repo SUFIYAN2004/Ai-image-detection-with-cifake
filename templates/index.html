@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sufiyan AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #0d0d0d; color: #ececec; font-family: 'Inter', sans-serif; overflow: hidden; }
+        #canvas-bg { position: fixed; top: 0; left: 0; z-index: -1; }
+        
+        /* Chat Area Scrolbar Hidden */
+        .chat-container { 
+            height: calc(100vh - 140px); 
+            scrollbar-width: none; 
+            mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
+        }
+        .chat-container::-webkit-scrollbar { display: none; }
+
+        /* Modern AI Bubbles */
+        .msg { max-width: 80%; padding: 12px 20px; border-radius: 20px; font-size: 15px; margin-bottom: 24px; }
+        .user-msg { background: #2f2f2f; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .ai-msg { background: transparent; align-self: flex-start; }
+        
+        /* The Floating Pill Input */
+        .input-pill {
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 30px;
+            padding: 10px 20px;
+            transition: border 0.3s;
+        }
+        .input-pill:focus-within { border-color: #4b4b4b; }
+        
+        /* Analysis Pulse */
+        .pulse { animation: pulse-animation 2s infinite; }
+        @keyframes pulse-animation {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center">
+
+    <div id="canvas-bg"></div>
+
+    <div class="w-full max-w-3xl flex flex-col h-screen px-4">
+        <header class="py-6 flex justify-between items-center opacity-60">
+            <span class="text-sm font-medium tracking-widest">SUFIYAN 3.0</span>
+            <span class="text-[10px] uppercase border px-2 py-0.5 rounded border-white/20">Neural Engine</span>
+        </header>
+
+        <div id="chat-window" class="chat-container flex flex-col overflow-y-auto pt-10">
+            <div class="ai-msg msg flex gap-4">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-purple-600 flex-shrink-0"></div>
+                <div class="pt-1">Hello, Sufiyan. How can I help you analyze images today?</div>
+            </div>
+        </div>
+
+        <div class="pb-8 pt-4 bg-gradient-to-t from-[#0d0d0d] via-[#0d0d0d] to-transparent">
+            <div class="input-pill flex items-center gap-3 shadow-2xl">
+                <input type="file" id="fileInput" class="hidden" accept="image/*">
+                <button onclick="document.getElementById('fileInput').click()" class="hover:bg-white/5 p-2 rounded-full transition">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+                <div id="status" class="flex-1 text-sm text-gray-500 cursor-default">Upload image for analysis...</div>
+                <button id="sendBtn" class="hidden text-blue-500 font-semibold text-sm px-2">Analyze</button>
+            </div>
+            <p class="text-[10px] text-center mt-3 text-gray-600">Sufiyan AI can make mistakes. Check important info.</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // --- THREE.JS AMBIENT GLOOM (Gemini Aura) ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-bg').appendChild(renderer.domElement);
+
+        const lightGeometry = new THREE.SphereGeometry(15, 64, 64);
+        const lightMaterial = new THREE.MeshBasicMaterial({ 
+            color: 0x1a1a40, 
+            transparent: true, 
+            opacity: 0.2 
+        });
+        const sphere = new THREE.Mesh(lightGeometry, lightMaterial);
+        scene.add(sphere);
+        camera.position.z = 30;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            sphere.position.x = Math.sin(Date.now() * 0.001) * 5;
+            sphere.position.y = Math.cos(Date.now() * 0.001) * 5;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- REALISTIC CHAT LOGIC ---
+        const fileInput = document.getElementById('fileInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatWindow = document.getElementById('chat-window');
+        const statusText = document.getElementById('status');
+
+        fileInput.addEventListener('change', () => {
+            if(fileInput.files[0]) {
+                statusText.innerText = fileInput.files[0].name;
+                sendBtn.classList.remove('hidden');
+            }
+        });
+
+        sendBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            const url = URL.createObjectURL(file);
+            
+            // User Message (Right Side)
+            chatWindow.insertAdjacentHTML('beforeend', `
+                <div class="user-msg msg">
+                    <img src="${url}" class="rounded-lg max-w-full h-auto mb-2 border border-white/10">
+                    <p class="text-xs opacity-50">Checking patterns...</p>
+                </div>
+            `);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            sendBtn.classList.add('hidden');
+            statusText.innerText = "Analyzing neural signature...";
+
+            const fd = new FormData();
+            fd.append('file', file);
+            
+            const res = await fetch('/predict', { method: 'POST', body: fd });
+            const data = await res.json();
+            
+            // AI Response (Left Side with Icon)
+            const resultColor = data.is_ai ? 'text-red-400' : 'text-blue-400';
+            chatWindow.insertAdjacentHTML('beforeend', `
+                <div class="ai-msg msg flex gap-4">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-purple-600 flex-shrink-0"></div>
+                    <div class="pt-1">
+                        <p class="mb-4">Analysis complete. I have classified this image as:</p>
+                        <div class="bg-[#1a1a1a] border border-white/5 p-4 rounded-xl">
+                            <h3 class="text-2xl font-bold ${resultColor}">${data.label}</h3>
+                            <p class="text-sm opacity-40 mt-1">Confidence: ${data.confidence}</p>
+                        </div>
+                    </div>
+                </div>
+            `);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+            statusText.innerText = "Upload image for analysis...";
+        });
+    </script>
+</body>
+</html>
